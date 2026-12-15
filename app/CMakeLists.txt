@@ -18,7 +18,7 @@ target_link_libraries(${PROJECT_NAME}
 pico_enable_stdio_usb(${PROJECT_NAME} 0)
 pico_enable_stdio_uart(${PROJECT_NAME} 1)
 target_compile_definitions(${PROJECT_NAME} PRIVATE
-    PICO_DEFAULT_UART_BAUD_RATE=115200
+    PICO_DEFAULT_UART_BAUD_RATE=250000
 )
 
 # Generate UF2, BIN and other outputs

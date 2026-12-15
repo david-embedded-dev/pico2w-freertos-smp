@@ -12,11 +12,11 @@ The application uses three tasks:
 
 | Task | Core | Function |
 |---|---|---|
-| Counter Task 0 | Core 0 | Execution counter |
-| Counter Task 1 | Core 1 | Execution counter |
+| Counter Task 0 | Core 0 | Reports elapsed milliseconds from the hardware timer |
+| Counter Task 1 | Core 1 | Reports elapsed milliseconds from the same hardware timer |
 | LED Task | Core 0 | Controls the onboard LED |
 
-UART access is protected by a mutex. The LED is controlled through the CYW43 interface.
+Both counter tasks use the RP2350 hardware timer as a shared time reference, so their values represent elapsed time rather than the number of task executions. They are scheduled at 1 ms intervals; the FreeRTOS tick is configured at 10 kHz (100 µs). UART access is protected by a mutex. The LED is controlled through the CYW43 interface.
 
 
 
@@ -154,11 +154,13 @@ The script uses OpenOCD with `cmsis-dap.cfg` and `rp2350.cfg`, verifies the ELF 
 
 ## 7. Serial monitor
 
-To receive the logs, install and open [Serial Monitor](https://marketplace.visualstudio.com/items?itemName=ms-vscode.vscode-serial-monitor) or use another serial terminal. Select the probe's CDC/UART port (usually `/dev/ttyACM0` on Linux) and set **115200 baud, 8N1**.
+To receive the logs, install and open [Serial Monitor](https://marketplace.visualstudio.com/items?itemName=ms-vscode.vscode-serial-monitor) or use another serial terminal. Select the probe's CDC/UART port (usually `/dev/ttyACM0` on Linux) and set **250000 baud, 8N1**.
 
 USB serial on the Pico 2 W itself is disabled in this firmware; select the **PicoProbe** port, not the target's. If you missed the startup messages, open the monitor first and run `./flasher.sh` in another terminal to reset the board.
 
 Expected output:
+
+The serial format is `c<core>:<elapsed_ms>`, for example `c0:123` and `c1:123`. The values are elapsed milliseconds from the shared hardware timer; the lines may arrive at different times because the tasks and UART are scheduled independently.
 
 <img src="images/Output.png" alt="Serial output showing counters on both cores" width="720">
 
@@ -185,7 +187,7 @@ In Run and Debug, select Pico 2 W via Pico Probe and click Start Debugging. Set 
 - **Submodules:** run `git submodule update --init --recursive`.
 - **OpenOCD:** confirm that the installation supports RP2350 and can find `rp2350.cfg`.
 - **SWD flashing:** check power, common GND, SWCLK, SWDIO and PicoProbe USB permissions.
-- **No serial output:** check the PicoProbe CDC port, UART connections, GND and 115200/8N1 settings.
+- **No serial output:** check the PicoProbe CDC port, UART connections, GND and 250000/8N1 settings.
 - **Missing startup messages:** open the serial monitor before resetting the board.
 
 ## References

@@ -12,11 +12,11 @@ A aplicação utiliza três tarefas:
 
 | Tarefa | Núcleo | Função |
 |---|---|---|
-| Counter Task 0 | Core 0 | Contador de execução |
-| Counter Task 1 | Core 1 | Contador de execução |
+| Counter Task 0 | Core 0 | Mostra milissegundos transcorridos pelo timer de hardware |
+| Counter Task 1 | Core 1 | Mostra milissegundos transcorridos pelo mesmo timer de hardware |
 | LED Task | Core 0 | Controle do LED integrado |
 
-O acesso à UART é protegido por Mutex. O LED é controlado pela interface CYW43.
+As duas tasks de contagem usam o timer de hardware do RP2350 como referência comum; os valores mostram tempo transcorrido, não o número de execuções da task. Elas são escalonadas em intervalos de 1 ms; o tick do FreeRTOS está configurado para 10 kHz (100 µs). O acesso à UART é protegido por mutex. O LED é controlado pela interface CYW43.
 
 ## Requisitos
 
@@ -150,11 +150,13 @@ O script usa o OpenOCD com `cmsis-dap.cfg` e `rp2350.cfg`, verifica o ELF na fla
 
 ## 7. Monitor serial
 
-Para receber os logs, instale e abra [Serial Monitor](https://marketplace.visualstudio.com/items?itemName=ms-vscode.vscode-serial-monitor) ou use outro terminal serial. Selecione a porta CDC/UART da probe (geralmente `/dev/ttyACM0` no Linux) e configure **115200 baud, 8N1**.
+Para receber os logs, instale e abra [Serial Monitor](https://marketplace.visualstudio.com/items?itemName=ms-vscode.vscode-serial-monitor) ou use outro terminal serial. Selecione a porta CDC/UART da probe (geralmente `/dev/ttyACM0` no Linux) e configure **250000 baud, 8N1**.
 
 A USB serial da própria Pico 2 W está desabilitada neste firmware; selecione a porta da **PicoProbe**, não a do alvo. Se perdeu as mensagens iniciais, abra o monitor primeiro e reinicie a placa com `./flasher.sh` em outro terminal.
 
 Saída esperada:
+
+O formato serial é `c<núcleo>:<milissegundos>`, por exemplo `c0:123` e `c1:123`. Os valores vêm do mesmo timer; as linhas podem chegar em momentos diferentes porque as tasks e a UART são escalonadas independentemente.
 
 <img src="images/Output.png" alt="Saída serial mostrando contadores nos dois núcleos" width="720">
 
@@ -181,7 +183,7 @@ Em **Run and Debug**, selecione **Pico 2 W via Pico Probe** e clique em iniciar,
 - **Submódulos:** execute `git submodule update --init --recursive`.
 - **OpenOCD:** confirme que a instalação possui suporte ao RP2350 e localiza `rp2350.cfg`.
 - **Gravação SWD:** verifique alimentação, GND comum, SWCLK, SWDIO e permissões USB da PicoProbe.
-- **Serial sem saída:** confira a porta CDC da PicoProbe, as conexões UART, o GND e a configuração 115200/8N1.
+- **Serial sem saída:** confira a porta CDC da PicoProbe, as conexões UART, o GND e a configuração 250000/8N1.
 - **Mensagens iniciais ausentes:** abra o monitor serial antes de reiniciar a placa.
 
 

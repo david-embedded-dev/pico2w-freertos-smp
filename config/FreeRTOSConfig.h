@@ -14,7 +14,7 @@
 #define configUSE_IDLE_HOOK                     0
 #define configUSE_TICK_HOOK                     0
 
-#define configTICK_RATE_HZ                      1000
+#define configTICK_RATE_HZ                      10000
 #define configMAX_PRIORITIES                    8
 #define configMINIMAL_STACK_SIZE                256
 #define configMAX_TASK_NAME_LEN                 16

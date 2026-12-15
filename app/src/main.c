@@ -7,10 +7,12 @@
 #include "pico/platform.h"
 #include "pico/stdlib.h"
 #include "pico/stdio.h"
+#include "pico/time.h"
 
 #define COUNTER_START_DELAY_MS 2000
 
 static SemaphoreHandle_t uart_mutex;
+static uint64_t counter_start_us;
 
 static void blink_task(void *params)
 {
@@ -30,21 +32,30 @@ static void counter_task(void *params)
 {
     (void) params;
     TickType_t last_wake = xTaskGetTickCount();
-    uint32_t seconds = 0;
+    uint32_t last_printed_ms = UINT32_MAX;
 
     for (;;)
     {
         const uint core = get_core_num();
+        uint32_t elapsed_ms =
+            (uint32_t) ((time_us_64() - counter_start_us) / 1000ULL);
 
-        if (xSemaphoreTake(uart_mutex, portMAX_DELAY) == pdTRUE)
+        if ((elapsed_ms != last_printed_ms) &&
+            (xSemaphoreTake(uart_mutex, portMAX_DELAY) == pdTRUE))
         {
-            printf("core %u: %lu s\n",
-                   (unsigned) core,
-                   (unsigned long) seconds++);
+            elapsed_ms =
+                (uint32_t) ((time_us_64() - counter_start_us) / 1000ULL);
+            if (elapsed_ms != last_printed_ms)
+            {
+                printf("c%u:%lu\n",
+                       (unsigned) core,
+                       (unsigned long) elapsed_ms);
+                last_printed_ms = elapsed_ms;
+            }
             xSemaphoreGive(uart_mutex);
         }
 
-        vTaskDelayUntil(&last_wake, pdMS_TO_TICKS(1000));
+        vTaskDelayUntil(&last_wake, pdMS_TO_TICKS(1));
     }
 }
 
@@ -63,7 +74,6 @@ int main(void)
 
     printf("\n=== FreeRTOS SMP - Raspberry Pi Pico 2 W ===\n");
     printf("FreeRTOS Kernel: %s\n", tskKERNEL_VERSION_NUMBER);
-    stdio_flush();
 
     if (cyw43_arch_init() != 0)
     {
@@ -72,10 +82,8 @@ int main(void)
 
     /* Force CYW43 firmware startup now so its version logs precede task logs. */
     cyw43_arch_gpio_put(CYW43_WL_GPIO_LED_PIN, 0);
-    stdio_flush();
 
     printf("FreeRTOS SMP configured.\n");
-    stdio_flush();
     sleep_ms(COUNTER_START_DELAY_MS);
 
     uart_mutex = xSemaphoreCreateMutex();
@@ -91,19 +99,20 @@ int main(void)
     }
 
     if (xTaskCreateAffinitySet(counter_task, "counter0", 1024,
-                               NULL, 1,
+                               NULL, 2,
                                (UBaseType_t) (1U << 0), NULL) != pdPASS)
     {
         fatal_error("Failed to create the core 0 task");
     }
 
     if (xTaskCreateAffinitySet(counter_task, "counter1", 1024,
-                               NULL, 1,
+                               NULL, 2,
                                (UBaseType_t) (1U << 1), NULL) != pdPASS)
     {
         fatal_error("Failed to create the core 1 task");
     }
 
+    counter_start_us = time_us_64();
     vTaskStartScheduler();
 
     fatal_error("The FreeRTOS scheduler returned");

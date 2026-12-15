@@ -4,7 +4,12 @@
         {
             "label": "Build Pico 2 W firmware (Debug)",
             "type": "process",
-            "command": "${workspaceFolder}/build.sh",
+            "command": "cmake",
+            "args": [
+                "--build",
+                "${workspaceFolder}/build",
+                "--parallel"
+            ],
             "options": {
                 "cwd": "${workspaceFolder}"
             },
