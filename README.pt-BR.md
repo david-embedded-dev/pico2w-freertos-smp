@@ -12,11 +12,11 @@ A aplicação utiliza três tarefas:
 
 | Tarefa | Núcleo | Função |
 |---|---|---|
-| Counter Task 0 | Core 0 | Mostra milissegundos transcorridos pelo timer de hardware |
-| Counter Task 1 | Core 1 | Mostra milissegundos transcorridos pelo mesmo timer de hardware |
-| LED Task | Core 0 | Controle do LED integrado |
+| Counter Task 0 | Core 0 | Conta execuções da tarefa a cada 1 ms |
+| Counter Task 1 | Core 1 | Conta execuções da tarefa a cada 1 ms |
+| LED Task | Core 0 | Pisca o LED integrado |
 
-As duas tasks de contagem usam o timer de hardware do RP2350 como referência comum; os valores mostram tempo transcorrido, não o número de execuções da task. Elas são escalonadas em intervalos de 1 ms; o tick do FreeRTOS está configurado para 10 kHz (100 µs). O acesso à UART é protegido por mutex. O LED é controlado pela interface CYW43.
+Cada tarefa é executada em intervalos de 1 ms e envia seu próprio contador de execuções pela UART. O contador avança uma vez por iteração; o valor não é lido de um timer de hardware. O acesso à UART é protegido por mutex.
 
 ## Requisitos
 
@@ -26,10 +26,10 @@ As duas tasks de contagem usam o timer de hardware do RP2350 como referência co
 - Git, CMake e Ninja
 - GNU Arm Embedded Toolchain
 - OpenOCD com suporte ao RP2350
-- `gdb-multiarch` (ou `arm-none-eabi-gdb`)
+- gdb-multiarch (ou arm-none-eabi-gdb)
 - Extensão Cortex-Debug no VS Code
 
-Os scripts utilizam Bash. O Pico SDK e o FreeRTOS Kernel são obtidos como submódulos.
+O Pico SDK e o FreeRTOS Kernel são obtidos como submódulos.
 
 **Hardware:**
 - Raspberry Pi Pico (RP2040), como PicoProbe;
@@ -50,7 +50,7 @@ Na página oficial de [releases do Debug Probe](https://github.com/raspberrypi/d
 | Raspberry Pi Pico 2 (RP2350) | `debugprobe_on_pico2.uf2` |
 | Raspberry Pi Debug Probe oficial | `debugprobe.uf2` |
 
-Neste guia, a probe é uma **Pico 1**: baixe `debugprobe_on_pico.uf2`. A Pico 2 W é o alvo e receberá o firmware deste projeto na etapa de gravação; não grave nela o firmware da probe.
+Neste guia, a probe é uma **Pico 1** e o firmware correto para ela é `debugprobe_on_pico.uf2`.
 
 1. Desconecte a Pico 1.
 2. Mantenha **BOOTSEL** pressionado e conecte a Pico 1 ao computador.
@@ -59,7 +59,7 @@ Neste guia, a probe é uma **Pico 1**: baixe `debugprobe_on_pico.uf2`. A Pico 2 
 
 ## 2. Conectar as placas
 
-A placa Pico W à esquerda representa a Pico 2 W, pois ambas possuem a mesma pinagem.
+A placa Pico W à direita representa a Pico 2 W, pois ambas possuem a mesma pinagem.
 
 <img src="images/wiring.png" alt="Diagrama de ligações entre PicoProbe e Pico 2 W" width="720">
 
@@ -98,11 +98,15 @@ O OpenOCD instalado precisa fornecer estes dois arquivos:
 - `interface/cmsis-dap.cfg`
 - `target/rp2350.cfg`
 
-Pacotes antigos das distribuições podem não suportar o RP2350. O [fork OpenOCD da Raspberry Pi](https://github.com/raspberrypi/openocd) inclui suporte às placas Pico.
+Pacotes antigos das distribuições podem não suportar o RP2350. Por isso, recomenda-se compilar o fork do OpenOCD mantido pela Raspberry Pi.
 
+Instale as dependências:
 ```bash
 sudo apt install -y autoconf libtool pkg-config libusb-1.0-0-dev libhidapi-dev
+```
 
+Clone e compile o repositório:
+```bash
 git clone --recurse-submodules https://github.com/raspberrypi/openocd.git "$HOME/raspberrypi-openocd"
 (
   cd "$HOME/raspberrypi-openocd"
@@ -124,13 +128,15 @@ test -f /usr/local/share/openocd/scripts/target/rp2350.cfg && echo "RP2350: OK"
 
 ## 5. Compilar
 
-Na raiz do repositório:
+Na raiz do repositório, execute:
 
 ```bash
 ./build.sh
 ```
 
-O script **remove o diretório `build/` existente** e cria uma compilação limpa em modo `Debug` para `PICO_BOARD=pico2_w`, usando Ninja. Os arquivos gerados incluem:
+O script realiza uma compilação limpa em modo Debug, utilizando Ninja e PICO_BOARD=pico2_w.
+
+Os arquivos gerados ficam em build/app/:
 
 ```text
 build/app/pico-freertos.elf
@@ -138,25 +144,35 @@ build/app/pico-freertos.uf2
 build/app/pico-freertos.bin
 ```
 
+Nota: A geração do arquivo .uf2 depende do picotool. Caso ele não esteja disponível e não possa ser baixado, utilize -DPICO_NO_PICOTOOL=1 na configuração do CMake. Nesse caso, somente ELF e BIN serão gerados.
+
 ## 6. Gravar pela PicoProbe
 
-Conecte o cabo USB da PicoProbe e complete as ligações SWD e GND. Em seguida:
+Na raiz do repositório, execute:
 
 ```bash
 ./flasher.sh
 ```
 
-O script usa o OpenOCD com `cmsis-dap.cfg` e `rp2350.cfg`, verifica o ELF na flash, reinicia o alvo e encerra.
+O script utiliza o OpenOCD e a interface CMSIS-DAP para gravar o firmware na placa Pico 2 W via PicoProbe. Ao final, reinicia o dispositivo.
 
 ## 7. Monitor serial
 
-Para receber os logs, instale e abra [Serial Monitor](https://marketplace.visualstudio.com/items?itemName=ms-vscode.vscode-serial-monitor) ou use outro terminal serial. Selecione a porta CDC/UART da probe (geralmente `/dev/ttyACM0` no Linux) e configure **250000 baud, 8N1**.
+Para visualizar os logs, instale a extensão Serial Monitor no VS Code ou utilize outro terminal serial.
 
-A USB serial da própria Pico 2 W está desabilitada neste firmware; selecione a porta da **PicoProbe**, não a do alvo. Se perdeu as mensagens iniciais, abra o monitor primeiro e reinicie a placa com `./flasher.sh` em outro terminal.
+Configure a conexão:
+
+Porta: CDC/UART da PicoProbe (geralmente /dev/ttyACM0 no Linux).
+
+Baud rate: 250000.
+
+Formato: 8N1.
+
+Importante: A USB serial da Pico 2 W está desabilitada neste firmware. Utilize a porta da PicoProbe, não a do alvo.
 
 Saída esperada:
 
-O formato serial é `c<núcleo>:<milissegundos>`, por exemplo `c0:123` e `c1:123`. Os valores vêm do mesmo timer; as linhas podem chegar em momentos diferentes porque as tasks e a UART são escalonadas independentemente.
+O formato serial é `c<núcleo>:<contador>`, por exemplo `c0:123` e `c1:123`. Cada tarefa mantém seu próprio contador de execuções, incrementado a cada iteração de 1 ms. As linhas podem chegar com uma pequena diferença porque as tarefas e a UART são escalonadas independentemente.
 
 <img src="images/Output.png" alt="Saída serial mostrando contadores nos dois núcleos" width="720">
 
@@ -181,6 +197,8 @@ Em **Run and Debug**, selecione **Pico 2 W via Pico Probe** e clique em iniciar,
 ## Solução de problemas
 
 - **Submódulos:** execute `git submodule update --init --recursive`.
+- **Ninja informa que `CMakeFiles/rules.ninja` está ausente:** o diretório de compilação pode estar com uma configuração CMake incompleta ou antiga. Execute `./build.sh` para removê-lo e configurar uma compilação limpa. Isso também apaga todos os arquivos existentes em `build/`.
+- **CMake não consegue baixar o picotool:** instale o `picotool` ou, se não precisar do arquivo UF2, configure com `-DPICO_NO_PICOTOOL=1`. Essa opção desabilita a geração do UF2.
 - **OpenOCD:** confirme que a instalação possui suporte ao RP2350 e localiza `rp2350.cfg`.
 - **Gravação SWD:** verifique alimentação, GND comum, SWCLK, SWDIO e permissões USB da PicoProbe.
 - **Serial sem saída:** confira a porta CDC da PicoProbe, as conexões UART, o GND e a configuração 250000/8N1.

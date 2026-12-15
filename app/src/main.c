@@ -7,12 +7,10 @@
 #include "pico/platform.h"
 #include "pico/stdlib.h"
 #include "pico/stdio.h"
-#include "pico/time.h"
 
 #define COUNTER_START_DELAY_MS 2000
 
 static SemaphoreHandle_t uart_mutex;
-static uint64_t counter_start_us;
 
 static void blink_task(void *params)
 {
@@ -32,26 +30,17 @@ static void counter_task(void *params)
 {
     (void) params;
     TickType_t last_wake = xTaskGetTickCount();
-    uint32_t last_printed_ms = UINT32_MAX;
+    uint32_t executions = 0;
 
     for (;;)
     {
         const uint core = get_core_num();
-        uint32_t elapsed_ms =
-            (uint32_t) ((time_us_64() - counter_start_us) / 1000ULL);
 
-        if ((elapsed_ms != last_printed_ms) &&
-            (xSemaphoreTake(uart_mutex, portMAX_DELAY) == pdTRUE))
+        if (xSemaphoreTake(uart_mutex, portMAX_DELAY) == pdTRUE)
         {
-            elapsed_ms =
-                (uint32_t) ((time_us_64() - counter_start_us) / 1000ULL);
-            if (elapsed_ms != last_printed_ms)
-            {
-                printf("c%u:%lu\n",
-                       (unsigned) core,
-                       (unsigned long) elapsed_ms);
-                last_printed_ms = elapsed_ms;
-            }
+            printf("c%u:%lu\n",
+                   (unsigned) core,
+                   (unsigned long) executions++);
             xSemaphoreGive(uart_mutex);
         }
 
@@ -112,7 +101,6 @@ int main(void)
         fatal_error("Failed to create the core 1 task");
     }
 
-    counter_start_us = time_us_64();
     vTaskStartScheduler();
 
     fatal_error("The FreeRTOS scheduler returned");

@@ -4,7 +4,7 @@
 
 A C project using **FreeRTOS SMP** on the Raspberry Pi Pico 2 W (RP2350), exploring multitasking, core affinity and synchronization between tasks.
 
-<img src="images/Hardware_setup.jpeg" alt="PicoProbe connected to the Pico 2 W" width="420">
+<img src="images/Hardware_setup.jpeg" alt="PicoProbe and Pico 2 W connected for development" width="420">
 
 ## Implementation
 
@@ -12,26 +12,24 @@ The application uses three tasks:
 
 | Task | Core | Function |
 |---|---|---|
-| Counter Task 0 | Core 0 | Reports elapsed milliseconds from the hardware timer |
-| Counter Task 1 | Core 1 | Reports elapsed milliseconds from the same hardware timer |
-| LED Task | Core 0 | Controls the onboard LED |
+| Counter Task 0 | Core 0 | Counts task executions every 1 ms |
+| Counter Task 1 | Core 1 | Counts task executions every 1 ms |
+| LED Task | Core 0 | Blinks the onboard LED |
 
-Both counter tasks use the RP2350 hardware timer as a shared time reference, so their values represent elapsed time rather than the number of task executions. They are scheduled at 1 ms intervals; the FreeRTOS tick is configured at 10 kHz (100 µs). UART access is protected by a mutex. The LED is controlled through the CYW43 interface.
-
-
+Each task runs at 1 ms intervals and sends its own execution count over UART. The count advances once per iteration; the value is not read from a hardware timer. UART access is protected by a mutex.
 
 ## Requirements
 
-**Software:**
+**Software**
 - Ubuntu/Debian
 - Visual Studio Code
 - Git, CMake and Ninja
 - GNU Arm Embedded Toolchain
 - OpenOCD with RP2350 support
-- `gdb-multiarch` (or `arm-none-eabi-gdb`)
+- gdb-multiarch (or arm-none-eabi-gdb)
 - Cortex-Debug VS Code extension
 
-The scripts use Bash. The Pico SDK and FreeRTOS Kernel are provided as submodules.
+The Pico SDK and FreeRTOS Kernel are provided as submodules.
 
 **Hardware:**
 - Raspberry Pi Pico (RP2040), used as the PicoProbe;
@@ -47,12 +45,12 @@ The target can be powered by USB or by the PicoProbe's VSYS output. Do not use b
 On the official [Debug Probe releases](https://github.com/raspberrypi/debugprobe/releases/latest) page, choose the firmware for the board used **as the probe**:
 
 | Board used as the probe | Firmware |
-|---|---|
+| --- | --- |
 | First-generation Raspberry Pi Pico (RP2040) | `debugprobe_on_pico.uf2` |
 | Raspberry Pi Pico 2 (RP2350) | `debugprobe_on_pico2.uf2` |
 | Official Raspberry Pi Debug Probe | `debugprobe.uf2` |
 
-This guide uses a **Pico 1** as the probe: download `debugprobe_on_pico.uf2`. The Pico 2 W is the target and receives this project's firmware when flashing; do not install the probe firmware on it.
+This guide uses a **Pico 1** as the probe, so the correct firmware is `debugprobe_on_pico.uf2`.
 
 1. Disconnect the Pico 1.
 2. Hold **BOOTSEL** while connecting the Pico 1 to the computer.
@@ -61,21 +59,18 @@ This guide uses a **Pico 1** as the probe: download `debugprobe_on_pico.uf2`. Th
 
 ## 2. Connect the boards
 
-The Pico W shown on the left represents the Pico 2 W because they have the same pinout.
+The Pico W board shown on the right represents the Pico 2 W because both have the same pinout.
 
 <img src="images/wiring.png" alt="Wiring diagram for the PicoProbe and Pico 2 W" width="720">
 
 | Purpose | Probe pin | Target pin | Connection |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | SWD clock | GP2, physical pin 4 | SWCLK on DEBUG header | Probe GP2 → target SWCLK |
 | SWD data | GP3, physical pin 5 | SWDIO on DEBUG header | Probe GP3 → target SWDIO |
 | Common ground | GND, physical pin 38 | GND on DEBUG header | Probe GND → target GND |
 | Probe UART TX → target RX | GP4, physical pin 6 | GP1/UART0 RX, physical pin 2 | Optional input to target |
 | Target UART TX → probe RX | GP5, physical pin 7 | GP0/UART0 TX, physical pin 1 | Required for serial logs |
 | VSYS power | VSYS, physical pin 39 | VSYS, physical pin 39 | Optional target power |
-
-
-
 
 ## 3. Set up the environment
 
@@ -103,11 +98,17 @@ The OpenOCD installation must provide these files:
 - `interface/cmsis-dap.cfg`
 - `target/rp2350.cfg`
 
-Older distribution packages may not support the RP2350. The Raspberry Pi [OpenOCD fork](https://github.com/raspberrypi/openocd) supports Pico-series boards.
+Older distribution packages may not support the RP2350. Therefore, compiling the Raspberry Pi maintained OpenOCD fork is recommended.
+
+Install the dependencies:
 
 ```bash
 sudo apt install -y autoconf libtool pkg-config libusb-1.0-0-dev libhidapi-dev
+```
 
+Clone and compile the repository:
+
+```bash
 git clone --recurse-submodules https://github.com/raspberrypi/openocd.git "$HOME/raspberrypi-openocd"
 (
   cd "$HOME/raspberrypi-openocd"
@@ -128,13 +129,15 @@ test -f /usr/local/share/openocd/scripts/target/rp2350.cfg && echo "RP2350: OK"
 
 ## 5. Build
 
-From the repository root:
+From the repository root, run:
 
 ```bash
 ./build.sh
 ```
 
-The script **removes the existing `build/` directory** and creates a clean Debug build for `PICO_BOARD=pico2_w` using Ninja. The generated files include:
+The script performs a clean Debug build using Ninja and `PICO_BOARD=pico2_w`.
+
+The generated files are placed in `build/app/`:
 
 ```text
 build/app/pico-freertos.elf
@@ -142,33 +145,43 @@ build/app/pico-freertos.uf2
 build/app/pico-freertos.bin
 ```
 
+Note: Generating the `.uf2` file requires `picotool`. If it is unavailable and cannot be downloaded, use `-DPICO_NO_PICOTOOL=1` when configuring CMake. In that case, only the ELF and BIN files are generated.
+
 ## 6. Flash through the PicoProbe
 
-Connect the PicoProbe USB cable and complete the SWD and GND wiring. Then run:
+From the repository root, run:
 
 ```bash
 ./flasher.sh
 ```
 
-The script uses OpenOCD with `cmsis-dap.cfg` and `rp2350.cfg`, verifies the ELF in flash, resets the target and exits.
+The script uses OpenOCD and the CMSIS-DAP interface to flash the firmware to the Pico 2 W through the PicoProbe. It resets the device afterward.
 
 ## 7. Serial monitor
 
-To receive the logs, install and open [Serial Monitor](https://marketplace.visualstudio.com/items?itemName=ms-vscode.vscode-serial-monitor) or use another serial terminal. Select the probe's CDC/UART port (usually `/dev/ttyACM0` on Linux) and set **250000 baud, 8N1**.
+To view the logs, install the Serial Monitor extension in VS Code or use another serial terminal.
 
-USB serial on the Pico 2 W itself is disabled in this firmware; select the **PicoProbe** port, not the target's. If you missed the startup messages, open the monitor first and run `./flasher.sh` in another terminal to reset the board.
+Configure the connection:
+
+Port: PicoProbe CDC/UART (usually `/dev/ttyACM0` on Linux).
+
+Baud rate: 250000.
+
+Format: 8N1.
+
+Important: USB serial on the Pico 2 W is disabled in this firmware. Use the PicoProbe port, not the target's.
 
 Expected output:
 
-The serial format is `c<core>:<elapsed_ms>`, for example `c0:123` and `c1:123`. The values are elapsed milliseconds from the shared hardware timer; the lines may arrive at different times because the tasks and UART are scheduled independently.
+The serial format is `c<core>:<count>`, for example `c0:123` and `c1:123`. Each task maintains its own execution count, incremented once per 1 ms iteration. The lines may arrive slightly apart because the tasks and UART are scheduled independently.
 
 <img src="images/Output.png" alt="Serial output showing counters on both cores" width="720">
 
 ## 8. Debug
 
-To debug, you need a PicoProbe (or another CMSIS-DAP debug probe), OpenOCD with RP2350 support, gdb-multiarch e a extensão de depuração do VS Code Cortex-Debug.
+To debug, you need a PicoProbe (or another CMSIS-DAP probe), OpenOCD with RP2350 support, gdb-multiarch and the Cortex-Debug VS Code extension.
 
-In Run and Debug, select Pico 2 W via Pico Probe and click Start Debugging. Set breakpoints and test the application. The expected output is shown below:
+In **Run and Debug**, select **Pico 2 W via Pico Probe** and click Start Debugging. Set breakpoints and test the application; the expected output is shown below:
 
 <p align="center">
   <img src="images/debug-vscode.png" alt="VS Code paused at a breakpoint, with debugger controls and FreeRTOS UART logs in the Serial Monitor" width="900">
@@ -185,6 +198,8 @@ In Run and Debug, select Pico 2 W via Pico Probe and click Start Debugging. Set 
 ## Troubleshooting
 
 - **Submodules:** run `git submodule update --init --recursive`.
+- **Ninja reports `CMakeFiles/rules.ninja` is missing:** the build directory may have an incomplete or stale CMake configuration. Run `./build.sh` to remove it and configure a clean build. This also deletes all existing files in `build/`.
+- **CMake cannot download picotool:** install `picotool` or, if you do not need the UF2 file, configure with `-DPICO_NO_PICOTOOL=1`. This option disables UF2 generation.
 - **OpenOCD:** confirm that the installation supports RP2350 and can find `rp2350.cfg`.
 - **SWD flashing:** check power, common GND, SWCLK, SWDIO and PicoProbe USB permissions.
 - **No serial output:** check the PicoProbe CDC port, UART connections, GND and 250000/8N1 settings.
