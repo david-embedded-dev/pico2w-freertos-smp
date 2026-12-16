@@ -16,7 +16,7 @@ A aplicação utiliza três tarefas:
 | Counter Task 1 | Core 1 | Conta execuções da tarefa a cada 1 ms |
 | LED Task | Core 0 | Pisca o LED integrado |
 
-Cada tarefa é executada em intervalos de 1 ms e envia seu próprio contador de execuções pela UART. O contador avança uma vez por iteração; o valor não é lido de um timer de hardware. O acesso à UART é protegido por mutex.
+Cada tarefa é executada em intervalos de 1 ms e envia seu próprio contador de execuções pela UART. O acesso à UART é protegido por mutex.
 
 ## Requisitos
 
@@ -74,7 +74,7 @@ A placa Pico W à direita representa a Pico 2 W, pois ambas possuem a mesma pina
 
 ## 3. Setup do ambiente
 
-Os scripts usam Bash, CMake, Ninja e ferramentas GNU Arm Embedded. Os comandos abaixo são para Ubuntu/Debian:
+Instale as dependências no Ubuntu/Debian:
 
 ```bash
 sudo apt update
@@ -83,7 +83,7 @@ sudo apt install -y build-essential cmake ninja-build git \
   libstdc++-arm-none-eabi-newlib libusb-1.0-0-dev gdb-multiarch
 ```
 
-Clone o repositório e inicialize os submódulos Pico SDK e FreeRTOS Kernel:
+Clone o repositório e inicialize os submódulos:
 
 ```bash
 git clone https://github.com/david-embedded-dev/pico2w-freertos-smp.git
@@ -134,7 +134,7 @@ Na raiz do repositório, execute:
 ./build.sh
 ```
 
-O script realiza uma compilação limpa em modo Debug, utilizando Ninja e PICO_BOARD=pico2_w.
+O script realiza uma compilação limpa em modo Debug.
 
 Os arquivos gerados ficam em build/app/:
 
@@ -144,7 +144,7 @@ build/app/pico-freertos.uf2
 build/app/pico-freertos.bin
 ```
 
-Nota: A geração do arquivo .uf2 depende do picotool. Caso ele não esteja disponível e não possa ser baixado, utilize -DPICO_NO_PICOTOOL=1 na configuração do CMake. Nesse caso, somente ELF e BIN serão gerados.
+Nota: A geração do arquivo UF2 requer o picotool. Caso não esteja disponível, configure o CMake com -DPICO_NO_PICOTOOL=1. Nesse caso, o arquivo UF2 não será gerado.
 
 ## 6. Gravar pela PicoProbe
 
@@ -154,7 +154,7 @@ Na raiz do repositório, execute:
 ./flasher.sh
 ```
 
-O script utiliza o OpenOCD e a interface CMSIS-DAP para gravar o firmware na placa Pico 2 W via PicoProbe. Ao final, reinicia o dispositivo.
+O script grava o firmware na Pico 2 W via PicoProbe e reinicia a placa.
 
 ## 7. Monitor serial
 
@@ -178,8 +178,6 @@ O formato serial é `c<núcleo>:<contador>`, por exemplo `c0:123` e `c1:123`. Ca
 
 ## 8. Debug
 
- Para debugar são necessários uma PicoProbe (ou outra sonda CMSIS-DAP), OpenOCD com suporte a RP2350 e gdb-multiarch e a extensão de depuração do VS Code Cortex-Debug.
-
 Em **Run and Debug**, selecione **Pico 2 W via Pico Probe** e clique em iniciar, insira breakpoints e teste, a saída esperada é mostrada abaixo:
 <p align="center">
   <img src="images/debug-vscode.png" alt="VS Code pausado em um breakpoint, com os controles do depurador e os logs UART do FreeRTOS no Serial Monitor" width="900">
@@ -192,17 +190,7 @@ Em **Run and Debug**, selecione **Pico 2 W via Pico Probe** e clique em iniciar,
 
 - Explore a criação de tarefas em `app/src/main.c`.
 - Consulte `config/FreeRTOSConfig.h` para ajustar as configurações SMP e a afinidade dos núcleos.
-- Após as alterações, compile com `./build.sh` e grave com `./flasher.sh`.
-
-## Solução de problemas
-
-- **Submódulos:** execute `git submodule update --init --recursive`.
-- **Ninja informa que `CMakeFiles/rules.ninja` está ausente:** o diretório de compilação pode estar com uma configuração CMake incompleta ou antiga. Execute `./build.sh` para removê-lo e configurar uma compilação limpa. Isso também apaga todos os arquivos existentes em `build/`.
-- **CMake não consegue baixar o picotool:** instale o `picotool` ou, se não precisar do arquivo UF2, configure com `-DPICO_NO_PICOTOOL=1`. Essa opção desabilita a geração do UF2.
-- **OpenOCD:** confirme que a instalação possui suporte ao RP2350 e localiza `rp2350.cfg`.
-- **Gravação SWD:** verifique alimentação, GND comum, SWCLK, SWDIO e permissões USB da PicoProbe.
-- **Serial sem saída:** confira a porta CDC da PicoProbe, as conexões UART, o GND e a configuração 250000/8N1.
-- **Mensagens iniciais ausentes:** abra o monitor serial antes de reiniciar a placa.
+- Após as alterações, compile com `./build.sh`, grave com `./flasher.sh`. Se preferir, utilize o Run and Debug do VS Code para depurar o firmware..
 
 
 ## Referências

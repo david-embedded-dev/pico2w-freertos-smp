@@ -16,7 +16,7 @@ The application uses three tasks:
 | Counter Task 1 | Core 1 | Counts task executions every 1 ms |
 | LED Task | Core 0 | Blinks the onboard LED |
 
-Each task runs at 1 ms intervals and sends its own execution count over UART. The count advances once per iteration; the value is not read from a hardware timer. UART access is protected by a mutex.
+Each task runs at 1 ms intervals and sends its own execution count over UART. UART access is protected by a mutex.
 
 ## Requirements
 
@@ -74,7 +74,7 @@ The Pico W board shown on the right represents the Pico 2 W because both have th
 
 ## 3. Set up the environment
 
-The scripts use Bash, CMake, Ninja and GNU Arm Embedded tools. The following commands are for Ubuntu/Debian:
+Install the dependencies on Ubuntu/Debian:
 
 ```bash
 sudo apt update
@@ -83,7 +83,7 @@ sudo apt install -y build-essential cmake ninja-build git \
   libstdc++-arm-none-eabi-newlib libusb-1.0-0-dev gdb-multiarch
 ```
 
-Clone the repository and initialize the Pico SDK and FreeRTOS Kernel submodules:
+Clone the repository and initialize the submodules:
 
 ```bash
 git clone https://github.com/david-embedded-dev/pico2w-freertos-smp.git
@@ -135,7 +135,7 @@ From the repository root, run:
 ./build.sh
 ```
 
-The script performs a clean Debug build using Ninja and `PICO_BOARD=pico2_w`.
+The script performs a clean Debug build.
 
 The generated files are placed in `build/app/`:
 
@@ -145,7 +145,7 @@ build/app/pico-freertos.uf2
 build/app/pico-freertos.bin
 ```
 
-Note: Generating the `.uf2` file requires `picotool`. If it is unavailable and cannot be downloaded, use `-DPICO_NO_PICOTOOL=1` when configuring CMake. In that case, only the ELF and BIN files are generated.
+Note: Generating the UF2 file requires `picotool`. If it is unavailable, configure CMake with `-DPICO_NO_PICOTOOL=1`. In that case, the UF2 file will not be generated.
 
 ## 6. Flash through the PicoProbe
 
@@ -155,7 +155,7 @@ From the repository root, run:
 ./flasher.sh
 ```
 
-The script uses OpenOCD and the CMSIS-DAP interface to flash the firmware to the Pico 2 W through the PicoProbe. It resets the device afterward.
+The script flashes the firmware to the Pico 2 W through the PicoProbe and resets the board.
 
 ## 7. Serial monitor
 
@@ -179,8 +179,6 @@ The serial format is `c<core>:<count>`, for example `c0:123` and `c1:123`. Each 
 
 ## 8. Debug
 
-To debug, you need a PicoProbe (or another CMSIS-DAP probe), OpenOCD with RP2350 support, gdb-multiarch and the Cortex-Debug VS Code extension.
-
 In **Run and Debug**, select **Pico 2 W via Pico Probe** and click Start Debugging. Set breakpoints and test the application; the expected output is shown below:
 
 <p align="center">
@@ -193,17 +191,7 @@ In **Run and Debug**, select **Pico 2 W via Pico Probe** and click Start Debuggi
 
 - Explore task creation in `app/src/main.c`.
 - Check `config/FreeRTOSConfig.h` to adjust SMP settings and core affinity.
-- After changes, build with `./build.sh` and flash with `./flasher.sh`.
-
-## Troubleshooting
-
-- **Submodules:** run `git submodule update --init --recursive`.
-- **Ninja reports `CMakeFiles/rules.ninja` is missing:** the build directory may have an incomplete or stale CMake configuration. Run `./build.sh` to remove it and configure a clean build. This also deletes all existing files in `build/`.
-- **CMake cannot download picotool:** install `picotool` or, if you do not need the UF2 file, configure with `-DPICO_NO_PICOTOOL=1`. This option disables UF2 generation.
-- **OpenOCD:** confirm that the installation supports RP2350 and can find `rp2350.cfg`.
-- **SWD flashing:** check power, common GND, SWCLK, SWDIO and PicoProbe USB permissions.
-- **No serial output:** check the PicoProbe CDC port, UART connections, GND and 250000/8N1 settings.
-- **Missing startup messages:** open the serial monitor before resetting the board.
+- After changes, build with `./build.sh` and flash with `./flasher.sh`. You can also use VS Code's Run and Debug to debug the firmware.
 
 ## References
 
